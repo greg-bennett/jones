@@ -398,7 +398,7 @@ function myDay() {
 
   const dealRow = (detail) => (o) =>
     el("li", {}, el("button", { className: "open", onclick: () => editOpportunity(o) },
-      o.name, el("small", { textContent: detail(o) })));
+      o.account, el("small", { textContent: detail(o) })));
   return [
     el("div", { className: "head" }, el("div", {},
       el("p", { className: "kicker", textContent: now.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) }),
@@ -418,9 +418,9 @@ function myDay() {
             ...projectCards(today.this_week, "week", "Nothing else due in the next 7 days.")))), "week"),
       el("div", { className: "day-col" },
         group("Deals closing in 30 days", today.closing_soon, "No deals closing in the next 30 days.",
-          dealRow((o) => [o.account, o.stage, gbp.format(o.value), `closes ${niceDate(o.close_date)}`].join(" · "))),
+          dealRow((o) => [o.name, o.stage, gbp.format(o.value), `closes ${niceDate(o.close_date)}`].join(" · "))),
         group("Deals with no next step", today.no_next_step, "Every open deal has a next step.",
-          dealRow((o) => `${o.account} · ${o.stage}`)))),
+          dealRow((o) => `${o.name} · ${o.stage}`)))),
   ];
 }
 
