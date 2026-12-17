@@ -1,0 +1,240 @@
+"""All reads and writes. No web framework code in here."""
+from datetime import date
+
+from .db import connect
+
+STAGES = ["Qualify", "Discovery", "Validate", "Propose", "Closed won", "Closed lost"]
+CLOSED_STAGES = {"Closed won", "Closed lost"}
+TECH_WIN = ["Not started", "In progress", "Won", "Lost"]
+TYPES = ["Demo", "POC", "RFP/RFI", "Discovery call", "Architecture review", "Other"]
+STATUSES = ["New", "Scoping", "In progress", "Waiting on others", "Done"]
+PRIORITIES = ["Low", "Medium", "High"]
+
+
+class Invalid(ValueError):
+    pass
+
+
+class NotFound(LookupError):
+    pass
+
+
+def meta():
+    return {
+        "stages": STAGES, "tech_win": TECH_WIN, "types": TYPES,
+        "statuses": STATUSES, "priorities": PRIORITIES,
+    }
+
+
+def _text(value, field, required=False, limit=10000):
+    if value is None:
+        value = ""
+    if not isinstance(value, str):
+        raise Invalid(f"{field} must be text")
+    value = value.strip()
+    if required and not value:
+        raise Invalid(f"{field} is required")
+    if len(value) > limit:
+        raise Invalid(f"{field} is too long")
+    return value
+
+
+def _choice(value, field, options):
+    if value not in options:
+        raise Invalid(f"{field} must be one of: {', '.join(options)}")
+    return value
+
+
+def _date(value, field):
+    if value in (None, ""):
+        return None
+    try:
+        return date.fromisoformat(value).isoformat()
+    except (TypeError, ValueError):
+        raise Invalid(f"{field} must be a date (YYYY-MM-DD)") from None
+
+
+def _money(value):
+    if value in (None, ""):
+        return 0
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 10**12:
+        raise Invalid("value must be a whole number, 0 or more")
+    return value
+
+
+def _account_id(conn, name):
+    name = _text(name, "account", required=True, limit=200)
+    conn.execute("INSERT OR IGNORE INTO accounts (name) VALUES (?)", (name,))
+    return conn.execute(
+        "SELECT id FROM accounts WHERE owner = 'me' AND name = ?", (name,)
+    ).fetchone()[0]
+
+
+# Opportunities
+
+OPP_FIELDS = {
+    "name": lambda v: _text(v, "name", required=True, limit=200),
+    "ae": lambda v: _text(v, "ae", limit=200),
+    "stage": lambda v: _choice(v, "stage", STAGES),
+    "value": _money,
+    "close_date": lambda v: _date(v, "close_date"),
+    "tech_win": lambda v: _choice(v, "tech_win", TECH_WIN),
+    "next_step": lambda v: _text(v, "next_step", limit=500),
+}
+
+OPP_SELECT = """
+    SELECT o.*, a.name AS account,
+        (SELECT count(*) FROM requests r
+         WHERE r.opportunity_id = o.id AND r.status != 'Done') AS open_requests
+    FROM opportunities o JOIN accounts a ON a.id = o.account_id
+"""
+
+
+def list_opportunities():
+    with connect() as conn:
+        rows = conn.execute(
+            OPP_SELECT + " ORDER BY o.close_date IS NULL, o.close_date, o.id"
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def _get_opp(conn, opp_id):
+    row = conn.execute(OPP_SELECT + " WHERE o.id = ?", (opp_id,)).fetchone()
+    if row is None:
+        raise NotFound("opportunity not found")
+    return dict(row)
+
+
+def create_opportunity(data):
+    values = {k: check(data[k]) for k, check in OPP_FIELDS.items() if k in data}
+    if "name" not in values:
+        raise Invalid("name is required")
+    with connect() as conn:
+        values["account_id"] = _account_id(conn, data.get("account"))
+        cols = ", ".join(values)
+        marks = ", ".join("?" for _ in values)
+        cur = conn.execute(
+            f"INSERT INTO opportunities ({cols}) VALUES ({marks})", list(values.values())
+        )
+        return _get_opp(conn, cur.lastrowid)
+
+
+def update_opportunity(opp_id, data):
+    values = {k: check(data[k]) for k, check in OPP_FIELDS.items() if k in data}
+    with connect() as conn:
+        _get_opp(conn, opp_id)
+        if "account" in data:
+            values["account_id"] = _account_id(conn, data["account"])
+        if values:
+            sets = ", ".join(f"{k} = ?" for k in values)
+            conn.execute(
+                f"UPDATE opportunities SET {sets}, updated_at = datetime('now') WHERE id = ?",
+                [*values.values(), opp_id],
+            )
+        return _get_opp(conn, opp_id)
+
+
+def delete_opportunity(opp_id):
+    with connect() as conn:
+        _get_opp(conn, opp_id)
+        conn.execute("DELETE FROM opportunities WHERE id = ?", (opp_id,))
+
+
+# Requests
+
+REQ_FIELDS = {
+    "title": lambda v: _text(v, "title", required=True, limit=300),
+    "type": lambda v: _choice(v, "type", TYPES),
+    "status": lambda v: _choice(v, "status", STATUSES),
+    "priority": lambda v: _choice(v, "priority", PRIORITIES),
+    "due_date": lambda v: _date(v, "due_date"),
+    "notes": lambda v: _text(v, "notes"),
+}
+
+REQ_SELECT = """
+    SELECT r.*, o.name AS opportunity, a.name AS account
+    FROM requests r
+    LEFT JOIN opportunities o ON o.id = r.opportunity_id
+    LEFT JOIN accounts a ON a.id = o.account_id
+"""
+
+
+def list_requests():
+    with connect() as conn:
+        rows = conn.execute(
+            REQ_SELECT + " ORDER BY r.due_date IS NULL, r.due_date, r.id"
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def _get_req(conn, req_id):
+    row = conn.execute(REQ_SELECT + " WHERE r.id = ?", (req_id,)).fetchone()
+    if row is None:
+        raise NotFound("request not found")
+    return dict(row)
+
+
+def _req_values(conn, data):
+    values = {k: check(data[k]) for k, check in REQ_FIELDS.items() if k in data}
+    if "opportunity_id" in data:
+        opp_id = data["opportunity_id"]
+        if opp_id is not None:
+            if type(opp_id) is not int:
+                raise Invalid("opportunity_id must be a number or null")
+            _get_opp(conn, opp_id)
+        values["opportunity_id"] = opp_id
+    return values
+
+
+def create_request(data):
+    with connect() as conn:
+        values = _req_values(conn, data)
+        if "title" not in values:
+            raise Invalid("title is required")
+        cols = ", ".join(values)
+        marks = ", ".join("?" for _ in values)
+        cur = conn.execute(
+            f"INSERT INTO requests ({cols}) VALUES ({marks})", list(values.values())
+        )
+        return _get_req(conn, cur.lastrowid)
+
+
+def update_request(req_id, data):
+    with connect() as conn:
+        _get_req(conn, req_id)
+        values = _req_values(conn, data)
+        if values:
+            sets = ", ".join(f"{k} = ?" for k in values)
+            conn.execute(
+                f"UPDATE requests SET {sets}, updated_at = datetime('now') WHERE id = ?",
+                [*values.values(), req_id],
+            )
+        return _get_req(conn, req_id)
+
+
+def delete_request(req_id):
+    with connect() as conn:
+        _get_req(conn, req_id)
+        conn.execute("DELETE FROM requests WHERE id = ?", (req_id,))
+
+
+# My day
+
+def my_day(today=None):
+    today = _date(today, "today") or date.today().isoformat()
+    out = {"overdue": [], "due_today": [], "waiting": [], "no_next_step": []}
+    for req in list_requests():
+        if req["status"] == "Done":
+            continue
+        due = req["due_date"]
+        if req["status"] == "Waiting on others":
+            out["waiting"].append(req)
+        elif due and due < today:
+            out["overdue"].append(req)
+        elif due == today:
+            out["due_today"].append(req)
+    out["no_next_step"] = [
+        o for o in list_opportunities()
+        if o["stage"] not in CLOSED_STAGES and not o["next_step"]
+    ]
+    return out

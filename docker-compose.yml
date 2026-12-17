@@ -1,0 +1,11 @@
+name: presales-workbench
+services:
+  workbench:
+    build: .
+    ports:
+      - "127.0.0.1:8010:8000"
+    volumes:
+      - workbench-data:/data
+    restart: unless-stopped
+volumes:
+  workbench-data:
