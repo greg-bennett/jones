@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <path d="M10 30 9 7q0-4 3.5-1.500L27 17q5-1 10 0L51.500 5.500Q55 3 55 7l-1 23q3 7 3 12c0 12-11 19-25 19S7 54 7 42q0-5 3-12z" fill="#e8892f"/>
+  <path d="M13.500 12.500 23 20q-5 2-9 7zM50.500 12.500 41 20q5 2 9 7z" fill="#f2b09a"/>
+  <path d="M32 17.500v10M25.500 19l1.500 8M38.500 19 37 27M9.500 38l8 1.500M10 46l8-1M54.500 38l-8 1.500M54 46l-8-1" fill="none" stroke="#b85f17" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="32" cy="49" rx="14" ry="10.500" fill="#fbe8d0"/>
+  <ellipse cx="22.500" cy="35" rx="5" ry="6" fill="#5cc2b8"/>
+  <ellipse cx="41.500" cy="35" rx="5" ry="6" fill="#5cc2b8"/>
+  <ellipse cx="22.500" cy="35" rx="1.900" ry="5" fill="#262626"/>
+  <ellipse cx="41.500" cy="35" rx="1.900" ry="5" fill="#262626"/>
+  <circle cx="24.300" cy="32.500" r="1.400" fill="#fff"/><circle cx="43.300" cy="32.500" r="1.400" fill="#fff"/>
+  <path d="M28.500 44h7L32 48.500z" fill="#d9707e" stroke="#d9707e" stroke-width="1.500" stroke-linejoin="round"/>
+  <path d="M32 48.500v2.500q-3 4-7 1M32 51q3 4 7 1" fill="none" stroke="#7a4a2a" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M20 47 3 43.500M20 50.500 3.500 52M44 47l17-3.500M44 50.500l16.500 1.500" fill="none" stroke="#cfc6bb" stroke-width="1.300" stroke-linecap="round"/>
+</svg>

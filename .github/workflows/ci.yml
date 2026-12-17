@@ -1,0 +1,29 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -v
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build
+      - name: Wait for the app and check it serves
+        run: |
+          for i in $(seq 30); do curl -fsS http://127.0.0.1:8010/healthz && break; sleep 2; done
+          curl -fsS http://127.0.0.1:8010/ | grep -q "Jones"
+          curl -fsS http://127.0.0.1:8010/api/opportunities | grep -q "Northwind"
+      - if: failure()
+        run: docker compose logs

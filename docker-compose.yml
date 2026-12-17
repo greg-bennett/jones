@@ -1,0 +1,11 @@
+name: jones
+services:
+  jones:
+    build: .
+    ports:
+      - "127.0.0.1:8010:8000"
+    volumes:
+      - jones-data:/data
+    restart: unless-stopped
+volumes:
+  jones-data:
