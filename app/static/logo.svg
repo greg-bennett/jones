@@ -6,12 +6,24 @@
   <ellipse cx="22.500" cy="35" rx="5" ry="6" fill="#5cc2b8"/>
   <ellipse cx="22.500" cy="35" rx="1.900" ry="5" fill="#262626"/>
   <circle cx="24.300" cy="32.500" r="1.400" fill="#fff"/>
-  <path d="M33.500 29.500 38 25h9l6.500 5.500V41l-5 4.500H38.500l-5-5z" fill="#9aa3ab" stroke="#5e666e" stroke-width="1.400" stroke-linejoin="round"/>
-  <g fill="#4d545b"><circle cx="36.300" cy="30.500" r="0.900"/><circle cx="50.700" cy="31" r="0.900"/><circle cx="37" cy="41.300" r="0.900"/><circle cx="49.500" cy="41.300" r="0.900"/></g>
-  <circle cx="43" cy="35.200" r="7" fill="#2b3035" stroke="#c9d0d6" stroke-width="1.600"/>
-  <circle cx="43" cy="35.200" r="4.800" fill="#ff4d3d" opacity="0.350"/>
-  <circle cx="43" cy="35.200" r="3.200" fill="#ff4d3d"/>
-  <circle cx="43" cy="35.200" r="1.300" fill="#ffd3cd"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M48 28C56 25 57 17 50.500 13" stroke="#17191b" stroke-width="3.400"/>
+    <path d="M48 28C56 25 57 17 50.500 13" stroke="#7d2b25" stroke-width="2"/>
+    <path d="M52 34C60 33 61 25 55.500 20" stroke="#17191b" stroke-width="3"/>
+    <path d="M52 34C60 33 61 25 55.500 20" stroke="#4f5650" stroke-width="1.700"/>
+  </g>
+  <path d="M32.500 30 36 24.500l6 1 5-2.500 7 5.500-1 7 2 5-6.500 6-6-1-6.500 2-4-7.500 1.500-5z" fill="#4a4e50" stroke="#1d1f21" stroke-width="1.300" stroke-linejoin="round"/>
+  <g fill="#b08d46" stroke="#1d1f21" stroke-width="0.500"><circle cx="36.200" cy="27.500" r="1.200"/><circle cx="50.800" cy="28.300" r="1.200"/><circle cx="35.500" cy="42.800" r="1.200"/><circle cx="49.800" cy="43.300" r="1.200"/></g>
+  <circle cx="43" cy="35" r="7.900" fill="none" stroke="#8c6d2f" stroke-width="2.200" stroke-dasharray="2.450 1.685"/>
+  <circle cx="43" cy="35" r="7" fill="#b08d46" stroke="#1d1f21" stroke-width="0.800"/>
+  <circle cx="43" cy="35" r="5.300" fill="#141516" stroke="#6e5424" stroke-width="0.900"/>
+  <circle cx="43" cy="35" r="4" fill="#ff2a1a" opacity="0.300"/>
+  <circle cx="43" cy="35" r="2.600" fill="#ff2a1a"/>
+  <circle cx="43" cy="35" r="1" fill="#ffc2b8"/>
+  <circle cx="50.800" cy="38.300" r="1.900" fill="#141516" stroke="#b08d46" stroke-width="0.900"/>
+  <circle cx="50.800" cy="38.300" r="0.850" fill="#ff2a1a"/>
+  <path d="M31.500 20.500 35 24.500M34.500 45 38.500 52.500" fill="none" stroke="#8f2f27" stroke-width="1.200" stroke-linecap="round"/>
+  <path d="M31.700 23 34 21.500M35.200 48.700 38 47.300M36.500 51 39.200 49.500" fill="none" stroke="#8f2f27" stroke-width="0.800" stroke-linecap="round"/>
   <path d="M28.500 44h7L32 48.500z" fill="#d9707e" stroke="#d9707e" stroke-width="1.500" stroke-linejoin="round"/>
   <path d="M32 48.500v2.500q-3 4-7 1M32 51q3 4 7 1" fill="none" stroke="#7a4a2a" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M20 47 3 43.500M20 50.500 3.500 52M44 47l17-3.500M44 50.500l16.500 1.500" fill="none" stroke="#cfc6bb" stroke-width="1.300" stroke-linecap="round"/>
