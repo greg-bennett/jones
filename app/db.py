@@ -59,6 +59,10 @@ MIGRATIONS = [
     );
     INSERT INTO users (username, name, role) VALUES ('me', 'Me', 'admin');
     """,
+    # 3: free-text details of the overall project
+    """
+    ALTER TABLE opportunities ADD COLUMN description TEXT NOT NULL DEFAULT '';
+    """,
 ]
 
 

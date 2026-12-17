@@ -86,6 +86,7 @@ OPP_FIELDS = {
     "close_date": lambda v: _date(v, "close_date"),
     "tech_win": lambda v: _choice(v, "tech_win", TECH_WIN),
     "next_step": lambda v: _text(v, "next_step", limit=500),
+    "description": lambda v: _text(v, "description"),
 }
 
 OPP_SELECT = """
@@ -116,19 +117,23 @@ def _get_opp(conn, user, opp_id):
     return dict(row)
 
 
-def create_opportunity(user, data):
+def _insert_opp(conn, user, data):
     values = {k: check(data[k]) for k, check in OPP_FIELDS.items() if k in data}
     if "name" not in values:
         raise Invalid("name is required")
+    values["owner"] = user.username
+    values["account_id"] = _account_id(conn, user.username, data.get("account"))
+    cols = ", ".join(values)
+    marks = ", ".join("?" for _ in values)
+    cur = conn.execute(
+        f"INSERT INTO opportunities ({cols}) VALUES ({marks})", list(values.values())
+    )
+    return cur.lastrowid
+
+
+def create_opportunity(user, data):
     with connect() as conn:
-        values["owner"] = user.username
-        values["account_id"] = _account_id(conn, user.username, data.get("account"))
-        cols = ", ".join(values)
-        marks = ", ".join("?" for _ in values)
-        cur = conn.execute(
-            f"INSERT INTO opportunities ({cols}) VALUES ({marks})", list(values.values())
-        )
-        return _get_opp(conn, user, cur.lastrowid)
+        return _get_opp(conn, user, _insert_opp(conn, user, data))
 
 
 def update_opportunity(user, opp_id, data):
@@ -205,7 +210,18 @@ def _req_values(conn, user, data):
 
 
 def create_request(user, data):
+    # One transaction: if the task is rejected, a new project isn't left behind.
     with connect() as conn:
+        data = dict(data)
+        project = data.pop("new_opportunity", None)
+        if project is not None:
+            if not isinstance(project, dict):
+                raise Invalid("new_opportunity must be an object")
+            if data.get("opportunity_id") is not None:
+                raise Invalid("choose an existing project or a new one, not both")
+            _text(project.get("account"), "company name", required=True, limit=200)
+            _text(project.get("name"), "project name", required=True, limit=200)
+            data["opportunity_id"] = _insert_opp(conn, user, project)
         values = _req_values(conn, user, data)
         if "title" not in values:
             raise Invalid("title is required")

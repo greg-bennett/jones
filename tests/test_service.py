@@ -86,3 +86,25 @@ def test_demo_reset_is_repeatable():
     seed.reset()
     assert len(service.list_opportunities(LOCAL)) == 5
     assert len(service.list_requests(LOCAL)) == 8
+
+
+def test_new_task_can_create_its_project():
+    req = service.create_request(LOCAL, {"title": "Book discovery call", "new_opportunity": {
+        "account": "Initech", "name": "Storage refresh", "description": "Replace two arrays"}})
+    [opp] = service.list_opportunities(LOCAL)
+    assert req["opportunity_id"] == opp["id"] and req["account"] == "Initech"
+    assert opp["description"] == "Replace two arrays"
+
+
+@pytest.mark.parametrize("data", [
+    {"title": "", "new_opportunity": {"account": "Initech", "name": "Storage refresh"}},
+    {"title": "x", "due_date": "soon", "new_opportunity": {"account": "Initech", "name": "Storage"}},
+    {"title": "x", "new_opportunity": {"account": "", "name": "Storage"}},
+    {"title": "x", "new_opportunity": {"account": "Initech", "name": ""}},
+])
+def test_rejected_task_leaves_no_project_behind(data):
+    with pytest.raises(service.Invalid):
+        service.create_request(LOCAL, data)
+    assert service.list_opportunities(LOCAL) == [] and service.list_requests(LOCAL) == []
+    with db.connect() as conn:
+        assert conn.execute("SELECT count(*) FROM accounts").fetchone()[0] == 0

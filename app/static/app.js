@@ -80,6 +80,13 @@ async function act(fn, message) {
 let formState = null;
 
 function openForm({ title, fields, record, save, remove }) {
+  const form = $("form");
+  const applyVisibility = () => {
+    const values = Object.fromEntries(fields.map((f) => [f.key, form.elements.namedItem(f.key)?.value]));
+    for (const f of fields) {
+      if (f.showIf) form.elements.namedItem(f.key).closest(".field").hidden = !f.showIf(values);
+    }
+  };
   formState = { fields, save, remove };
   $("form-title").textContent = title;
   $("form-error").textContent = "";
@@ -96,10 +103,19 @@ function openForm({ title, fields, record, save, remove }) {
       input = el("input", { name: f.key, type: f.type || "text" });
       if (f.type === "number") { input.min = 0; input.step = 1; }
     }
+    if (f.placeholder) input.placeholder = f.placeholder;
+    if (f.suggest) {
+      input.setAttribute("list", `suggest-${f.key}`);
+      input.autocomplete = "off";
+      box.append(el("datalist", { id: `suggest-${f.key}` },
+        ...f.suggest.map((s) => el("option", { value: s }))));
+    }
+    input.addEventListener("change", applyVisibility);
     const value = record[f.key];
     if (value !== undefined && value !== null) input.value = value;
     box.append(el("label", { className: "field" }, f.label, input));
   }
+  applyVisibility();
   const del = $("form-delete");
   del.hidden = !remove;
   del.textContent = "Delete";
@@ -165,6 +181,34 @@ function editRequest(req) {
   });
 }
 
+function newTask() {
+  const isNew = (v) => v.project === "new";
+  openForm({
+    title: "New task",
+    record: { project: "new", due_date: todayStr(), priority: "Medium" },
+    fields: [
+      { key: "project", label: "Project", options: [
+        { value: "new", label: "New project" },
+        ...opportunities.filter((o) => !o.stage.startsWith("Closed"))
+          .map((o) => ({ value: o.id, label: `${o.account}: ${o.name}` })),
+        { value: "none", label: "General (no customer)" }] },
+      { key: "account", label: "Company name", showIf: isNew,
+        suggest: [...new Set(opportunities.map((o) => o.account))].sort() },
+      { key: "name", label: "Project name", showIf: isNew, placeholder: "e.g. Storage refresh" },
+      { key: "description", label: "Project details (optional)", type: "textarea", showIf: isNew,
+        placeholder: "What the customer is trying to do, scope, anything useful" },
+      { key: "title", label: "Task", placeholder: "e.g. Book the discovery call" },
+      { key: "due_date", label: "Due date", type: "date" },
+      { key: "priority", label: "Priority", options: meta.priorities },
+    ],
+    save: ({ project, account, name, description, ...task }) => api("requests", "POST",
+      project === "new"
+        ? { ...task, new_opportunity: { account, name, description } }
+        : { ...task, opportunity_id: project === "none" ? null : Number(project) })
+      .catch((e) => { throw new Error(e.message.replace(/^title /, "task ")); }),
+  });
+}
+
 function editOpportunity(opp) {
   const isNew = !opp;
   openForm({
@@ -173,6 +217,7 @@ function editOpportunity(opp) {
     fields: [
       { key: "account", label: "Account" },
       { key: "name", label: "Opportunity name" },
+      { key: "description", label: "Project details", type: "textarea" },
       { key: "ae", label: "Account executive" },
       { key: "stage", label: "Stage", options: meta.stages },
       { key: "value", label: "Value (£)", type: "number", parse: (v) => (v ? Number(v) : 0) },
@@ -249,6 +294,7 @@ function projectCard(oppId, rows, column) {
       ? el("button", { className: "project-name", textContent: opp.account, onclick: () => editOpportunity(opp) })
       : el("p", { className: "project-name", textContent: "General" }),
     el("p", { className: "project-meta", textContent: opp ? `${opp.name} · ${opp.stage}` : "Not linked to a deal" }),
+    opp?.description && el("p", { className: "project-desc", textContent: opp.description, title: opp.description }),
     opp && el("div", { className: "progress" },
       el("span", { textContent: `${doneCount} of ${all.length} done` }),
       el("progress", { max: all.length || 1, value: doneCount })),
@@ -319,18 +365,6 @@ function myDay() {
   const doneToday = requests.filter((r) => r.status === "Done" && r.due_date && r.due_date <= t &&
     (r.due_date === t || (r.due_date >= since && dealsToday.has(r.opportunity_id))));
 
-  const input = el("input", { type: "text", maxLength: 300,
-    placeholder: "Add something for today and press Enter", "aria-label": "Add a sub-task due today" });
-  const deal = el("select", { "aria-label": "Project to add it to" },
-    el("option", { value: "", textContent: "General" }),
-    ...opportunities.filter((o) => !o.stage.startsWith("Closed"))
-      .map((o) => el("option", { value: o.id, textContent: o.name })));
-  input.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" || !input.value.trim()) return;
-    act(() => api("requests", "POST", { title: input.value, due_date: todayStr(),
-      opportunity_id: deal.value ? Number(deal.value) : null }), "Added.");
-  });
-
   const dealRow = (detail) => (o) =>
     el("li", {}, el("button", { className: "open", onclick: () => editOpportunity(o) },
       o.name, el("small", { textContent: detail(o) })));
@@ -340,8 +374,10 @@ function myDay() {
       el("h1", { textContent: now.toLocaleDateString("en-GB", { weekday: "long" }) }))),
     el("div", { className: "day-grid" },
       dropZone(el("div", { className: "day-col focus" },
-        el("h2", { className: "col-title", textContent: "Today" }),
-        el("div", { className: "add" }, deal, input),
+        el("div", { className: "col-head" },
+          el("h2", { className: "col-title", textContent: "Today" }),
+          el("button", { className: "add-task", textContent: "+", title: "New task",
+            "aria-label": "New task", onclick: newTask })),
         el("div", { className: "projects" },
           ...projectCards([...openToday, ...doneToday], "today", "Nothing due today."))), "today"),
       dropZone(el("div", { className: "day-col" },
