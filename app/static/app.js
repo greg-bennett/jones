@@ -195,7 +195,7 @@ function newTask() {
       { key: "account", label: "Company name", showIf: isNew,
         suggest: [...new Set(opportunities.map((o) => o.account))].sort() },
       { key: "name", label: "Project name", showIf: isNew, placeholder: "e.g. Storage refresh" },
-      { key: "description", label: "Project details (optional)", type: "textarea", showIf: isNew,
+      { key: "description", label: "Description (optional)", type: "textarea", showIf: isNew,
         placeholder: "What the customer is trying to do, scope, anything useful" },
       { key: "title", label: "Task", placeholder: "e.g. Book the discovery call" },
       { key: "due_date", label: "Due date", type: "date" },
@@ -217,7 +217,7 @@ function editOpportunity(opp) {
     fields: [
       { key: "account", label: "Account" },
       { key: "name", label: "Opportunity name" },
-      { key: "description", label: "Project details", type: "textarea" },
+      { key: "description", label: "Description", type: "textarea" },
       { key: "ae", label: "Account executive" },
       { key: "stage", label: "Stage", options: meta.stages },
       { key: "value", label: "Value (£)", type: "number", parse: (v) => (v ? Number(v) : 0) },
@@ -275,6 +275,37 @@ function subtaskRow(req, column) {
 
 let refocus = null;
 
+// The project description, shown on the card and edited in place.
+function descriptionField(opp) {
+  const show = () => el("button", {
+    className: `project-desc${opp.description ? "" : " unset"}`,
+    textContent: opp.description || "+ Add description",
+    title: opp.description ? "Edit description" : "",
+    onclick: (e) => edit(e.currentTarget),
+  });
+  function edit(button) {
+    const card = button.closest(".project-card");
+    const wasDraggable = card.draggable;
+    card.draggable = false;  // otherwise selecting text drags the card
+    const input = el("textarea", { value: opp.description, rows: 4,
+      placeholder: "What the customer is trying to do, scope, anything useful",
+      "aria-label": `Description for ${opp.account}: ${opp.name}` });
+    const close = () => { card.draggable = wasDraggable; box.replaceWith(show()); };
+    const save = () => act(() => api(`opportunities/${opp.id}`, "PATCH", { description: input.value }), "Saved.");
+    const box = el("div", { className: "desc-edit" }, input,
+      el("div", { className: "desc-actions" },
+        el("button", { type: "button", textContent: "Cancel", onclick: close }),
+        el("button", { type: "button", className: "primary", textContent: "Save", onclick: save })));
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") close();
+      else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) save();
+    });
+    button.replaceWith(box);
+    input.focus();
+  }
+  return show();
+}
+
 function projectCard(oppId, rows, column) {
   const opp = opportunities.find((o) => o.id === oppId);
   const all = requests.filter((r) => r.opportunity_id === oppId);
@@ -294,7 +325,7 @@ function projectCard(oppId, rows, column) {
       ? el("button", { className: "project-name", textContent: opp.account, onclick: () => editOpportunity(opp) })
       : el("p", { className: "project-name", textContent: "General" }),
     el("p", { className: "project-meta", textContent: opp ? `${opp.name} · ${opp.stage}` : "Not linked to a deal" }),
-    opp?.description && el("p", { className: "project-desc", textContent: opp.description, title: opp.description }),
+    opp && descriptionField(opp),
     opp && el("div", { className: "progress" },
       el("span", { textContent: `${doneCount} of ${all.length} done` }),
       el("progress", { max: all.length || 1, value: doneCount })),
