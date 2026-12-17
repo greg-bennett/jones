@@ -145,16 +145,43 @@ dialog h2 { margin: 0 0 1rem; font-size: 1.25rem; font-weight: 600; }
   .day-grid { grid-template-columns: 1.3fr 1fr 1fr; }
 }
 
-/* Task cards on My day, draggable between Today and This week. */
-ul.cards { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
-.task-card {
-  display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.6rem 0.7rem;
-  border: 1px solid var(--rule); border-left: 3px solid var(--task); border-radius: 8px;
-  background: #2b2b2b; cursor: grab;
+/* Project cards on My day: one per deal, with its sub-tasks inside. */
+.add select { max-width: 11rem; min-width: 0; }
+.projects { display: flex; flex-direction: column; gap: 0.75rem; }
+.group .projects { margin-top: 0.6rem; }
+.project-card {
+  border: 1px solid var(--rule); border-radius: 10px; background: #2b2b2b;
+  padding: 0.75rem 0.85rem 0.6rem;
 }
-.task-card:hover { border-top-color: var(--muted); border-right-color: var(--muted); border-bottom-color: var(--muted); }
-.task-card[data-priority="High"] { border-left-color: var(--danger); }
-.task-card[data-priority="Medium"] { border-left-color: var(--event); }
-.task-card .open { cursor: inherit; }
-.task-card.dragging { opacity: 0.45; }
+.project-card[draggable="true"] { cursor: grab; }
+.project-card:hover { border-color: #555; }
+.project-name {
+  display: block; margin: 0; padding: 0; border: none; border-radius: 4px; text-align: left;
+  font-size: 1.05rem; font-weight: 600; overflow-wrap: anywhere;
+}
+button.project-name:hover { color: var(--accent); }
+.project-meta { margin: 0.1rem 0 0; color: var(--muted); font-size: 0.78rem; }
+.progress { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.5rem; color: var(--muted); font-size: 0.75rem; }
+.progress progress { flex: 1; height: 0.35rem; appearance: none; border: none; border-radius: 99px; overflow: hidden; background: var(--rule); }
+.progress progress::-webkit-progress-bar { background: var(--rule); }
+.progress progress::-webkit-progress-value { background: var(--accent); }
+.progress progress::-moz-progress-bar { background: var(--accent); }
+.subtasks { list-style: none; margin: 0.6rem 0 0.4rem; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.subtask {
+  display: flex; align-items: center; gap: 0.55rem; padding: 0.4rem 0.5rem;
+  border-left: 3px solid var(--task); border-radius: 6px; background: var(--paper);
+}
+.subtask[draggable="true"] { cursor: grab; }
+.subtask[data-priority="High"] { border-left-color: var(--danger); }
+.subtask[data-priority="Medium"] { border-left-color: var(--event); }
+.subtask .box { flex-basis: 1.3rem; width: 1.3rem; height: 1.3rem; margin: 0; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+.subtask.done .box { background: var(--accent); border-color: var(--accent); }
+.subtask.done .box::after { content: ""; width: 0.32rem; height: 0.62rem; border: solid var(--paper); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+.subtask .open { font-size: 0.98rem; cursor: inherit; }
+.subtask.done .open { color: var(--muted); text-decoration: line-through; }
+.when { flex-shrink: 0; color: var(--muted); font-size: 0.75rem; }
+.when.late { color: var(--danger); }
+.add-sub { width: 100%; border-color: transparent; background: transparent; font-size: 0.9rem; padding: 0.35rem 0.5rem; }
+.add-sub:hover, .add-sub:focus { border-color: var(--rule); }
+.dragging { opacity: 0.45; }
 .day-col.over { border-color: var(--accent); border-style: dashed; }

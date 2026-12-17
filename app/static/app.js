@@ -189,30 +189,88 @@ function editOpportunity(opp) {
 
 const DRAG_TYPE = "application/x-jones-task";
 
-function taskCard(req) {
-  const detail = [req.account, req.type, req.due_date && `due ${niceDate(req.due_date)}`].filter(Boolean).join(" · ");
-  const c = el("li", { className: "task-card", draggable: true, "data-priority": req.priority },
-    el("button", { className: "box", title: "Mark done", "aria-label": `Mark done: ${req.title}`,
-      onclick: () => act(() => api(`requests/${req.id}`, "PATCH", { status: "Done" }), "Marked done.") }),
-    el("button", { className: "open", onclick: () => editRequest(req) },
-      req.title, el("small", { textContent: detail })));
-  c.addEventListener("dragstart", (e) => {
-    e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData(DRAG_TYPE, String(req.id));
-    c.classList.add("dragging");
-  });
-  c.addEventListener("dragend", () => c.classList.remove("dragging"));
-  return c;
-}
-
 function nextWorkingDay() {
   const d = new Date();
   do { d.setDate(d.getDate() + 1); } while (d.getDay() === 0 || d.getDay() === 6);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-// Dropping a task card on a column reschedules it. A waiting task becomes active again.
-function dropZone(node, accepts, dueDate, where) {
+const COLUMNS = {
+  today: { label: "today", dueDate: todayStr },
+  week: { label: "this week", dueDate: nextWorkingDay },
+};
+
+function startDrag(e, node, payload) {
+  e.stopPropagation();
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(payload));
+  node.classList.add("dragging");
+}
+
+function subtaskRow(req, column) {
+  const done = req.status === "Done";
+  const t = todayStr();
+  let when = niceDate(req.due_date), tone = "";
+  if (req.status === "Waiting on others") when = "Waiting";
+  else if (req.due_date === t) when = "Today";
+  else if (!done && req.due_date && req.due_date < t) tone = " late";
+  const row = el("li", { className: `subtask${done ? " done" : ""}`, draggable: !done, "data-priority": req.priority },
+    el("button", { className: "box", role: "checkbox", "aria-checked": String(done),
+      "aria-label": `${done ? "Mark not done" : "Mark done"}: ${req.title}`,
+      onclick: () => act(() => api(`requests/${req.id}`, "PATCH", { status: done ? "In progress" : "Done" }),
+        done ? "Reopened." : "Marked done.") }),
+    el("button", { className: "open", textContent: req.title, onclick: () => editRequest(req) }),
+    el("span", { className: `when${tone}`, textContent: when }));
+  if (!done) {
+    row.addEventListener("dragstart", (e) => startDrag(e, row, { from: column, ids: [req.id], whole: false }));
+    row.addEventListener("dragend", () => row.classList.remove("dragging"));
+  }
+  return row;
+}
+
+let refocus = null;
+
+function projectCard(oppId, rows, column) {
+  const opp = opportunities.find((o) => o.id === oppId);
+  const all = requests.filter((r) => r.opportunity_id === oppId);
+  const doneCount = all.filter((r) => r.status === "Done").length;
+  const movable = rows.filter((r) => !["Done", "Waiting on others"].includes(r.status)).map((r) => r.id);
+  const key = `${column}:${oppId}`;
+  const add = el("input", { className: "add-sub", type: "text", maxLength: 300,
+    placeholder: "+ Add sub-task", "aria-label": `Add a sub-task to ${opp ? opp.name : "General"}, ${COLUMNS[column].label}` });
+  add.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !add.value.trim()) return;
+    refocus = key;
+    act(() => api("requests", "POST", { title: add.value, opportunity_id: oppId, due_date: COLUMNS[column].dueDate() }), "Added.");
+  });
+  add.dataset.key = key;
+  const card = el("article", { className: "project-card", draggable: movable.length > 0 },
+    opp
+      ? el("button", { className: "project-name", textContent: opp.name, onclick: () => editOpportunity(opp) })
+      : el("p", { className: "project-name", textContent: "General" }),
+    el("p", { className: "project-meta", textContent: opp ? `${opp.account} · ${opp.stage}` : "Not linked to a deal" }),
+    opp && el("div", { className: "progress" },
+      el("span", { textContent: `${doneCount} of ${all.length} done` }),
+      el("progress", { max: all.length || 1, value: doneCount })),
+    el("ul", { className: "subtasks" }, ...rows.map((r) => subtaskRow(r, column))),
+    add);
+  card.addEventListener("dragstart", (e) => startDrag(e, card, { from: column, ids: movable, whole: true }));
+  card.addEventListener("dragend", () => card.classList.remove("dragging"));
+  return card;
+}
+
+function projectCards(rows, column, empty) {
+  if (!rows.length) return [el("p", { className: "empty", textContent: empty })];
+  const groups = new Map();
+  for (const r of rows) {
+    if (!groups.has(r.opportunity_id)) groups.set(r.opportunity_id, []);
+    groups.get(r.opportunity_id).push(r);
+  }
+  return [...groups].map(([oppId, items]) => projectCard(oppId, items, column));
+}
+
+// Dropping a card or a single sub-task on the other column reschedules it.
+function dropZone(node, column) {
   node.addEventListener("dragover", (e) => {
     if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
     e.preventDefault();
@@ -223,34 +281,56 @@ function dropZone(node, accepts, dueDate, where) {
   });
   node.addEventListener("drop", (e) => {
     node.classList.remove("over");
-    const id = Number(e.dataTransfer.getData(DRAG_TYPE));
-    const req = requests.find((r) => r.id === id);
-    if (!req) return;
+    if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
     e.preventDefault();
-    if (accepts().some((r) => r.id === id)) return;
-    const patch = { due_date: dueDate() };
-    if (req.status === "Waiting on others") patch.status = "In progress";
-    act(() => api(`requests/${id}`, "PATCH", patch), `Moved to ${where}, due ${niceDate(patch.due_date)}.`);
+    const { from, ids, whole } = JSON.parse(e.dataTransfer.getData(DRAG_TYPE));
+    if (from === column && whole) return;
+    const due = COLUMNS[column].dueDate();
+    const moving = requests.filter((r) => ids.includes(r.id) && r.status !== "Done")
+      .filter((r) => from !== column || r.status === "Waiting on others" || (column === "today" && r.due_date < due));
+    if (!moving.length) return;
+    act(async () => {
+      for (const r of moving) {
+        const patch = { due_date: due };
+        if (r.status === "Waiting on others") patch.status = "In progress";
+        await api(`requests/${r.id}`, "PATCH", patch);
+      }
+    }, `Moved to ${COLUMNS[column].label}, due ${niceDate(due)}.`);
   });
   return node;
 }
 
-function group(title, items, empty, row, extra = "") {
-  return el("section", { className: `group ${extra}` },
+function group(title, items, empty, row) {
+  return el("section", { className: "group" },
     el("h2", { textContent: `${title} (${items.length})` }),
     items.length
-      ? el("ul", { className: row === taskCard ? "cards" : "items" }, ...items.map(row))
+      ? el("ul", { className: "items" }, ...items.map(row))
       : el("p", { className: "empty", textContent: empty }));
 }
 
 function myDay() {
   const now = new Date();
+  const t = todayStr();
+  const weekAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
+  const since = `${weekAgo.getFullYear()}-${pad(weekAgo.getMonth() + 1)}-${pad(weekAgo.getDate())}`;
+
+  const openToday = [...today.overdue, ...today.due_today, ...today.waiting];
+  const dealsToday = new Set(openToday.map((r) => r.opportunity_id));
+  const doneToday = requests.filter((r) => r.status === "Done" && r.due_date && r.due_date <= t &&
+    (r.due_date === t || (r.due_date >= since && dealsToday.has(r.opportunity_id))));
+
   const input = el("input", { type: "text", maxLength: 300,
-    placeholder: "Add something for today and press Enter", "aria-label": "Add a request due today" });
+    placeholder: "Add something for today and press Enter", "aria-label": "Add a sub-task due today" });
+  const deal = el("select", { "aria-label": "Project to add it to" },
+    el("option", { value: "", textContent: "General" }),
+    ...opportunities.filter((o) => !o.stage.startsWith("Closed"))
+      .map((o) => el("option", { value: o.id, textContent: o.name })));
   input.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || !input.value.trim()) return;
-    act(() => api("requests", "POST", { title: input.value, due_date: todayStr() }), "Added.");
+    act(() => api("requests", "POST", { title: input.value, due_date: todayStr(),
+      opportunity_id: deal.value ? Number(deal.value) : null }), "Added.");
   });
+
   const dealRow = (detail) => (o) =>
     el("li", {}, el("button", { className: "open", onclick: () => editOpportunity(o) },
       o.name, el("small", { textContent: detail(o) })));
@@ -261,14 +341,14 @@ function myDay() {
     el("div", { className: "day-grid" },
       dropZone(el("div", { className: "day-col focus" },
         el("h2", { className: "col-title", textContent: "Today" }),
-        el("div", { className: "add" }, input),
-        group("Overdue", today.overdue, "Nothing overdue.", taskCard, today.overdue.length ? "overdue" : ""),
-        group("Due today", today.due_today, "Nothing due today.", taskCard),
-        group("Waiting on others", today.waiting, "You're not waiting on anyone.", taskCard)),
-        () => today.due_today, todayStr, "today"),
+        el("div", { className: "add" }, deal, input),
+        el("div", { className: "projects" },
+          ...projectCards([...openToday, ...doneToday], "today", "Nothing due today."))), "today"),
       dropZone(el("div", { className: "day-col" },
-        group("This week", today.this_week, "Nothing else due in the next 7 days.", taskCard)),
-        () => today.this_week, nextWorkingDay, "this week"),
+        el("section", { className: "group" },
+          el("h2", { textContent: `This week (${today.this_week.length})` }),
+          el("div", { className: "projects" },
+            ...projectCards(today.this_week, "week", "Nothing else due in the next 7 days.")))), "week"),
       el("div", { className: "day-col" },
         group("Deals closing in 30 days", today.closing_soon, "No deals closing in the next 30 days.",
           dealRow((o) => [o.account, o.stage, gbp.format(o.value), `closes ${niceDate(o.close_date)}`].join(" · "))),
@@ -360,6 +440,10 @@ function render() {
     "aria-selected": String(name === tab),
     onclick: () => { tab = name; remember("wb.tab", name); render(); } })));
   $("view").replaceChildren(...views[tab]());
+  if (refocus) {
+    [...document.querySelectorAll(".add-sub")].find((i) => i.dataset.key === refocus)?.focus();
+    refocus = null;
+  }
 }
 
 // ---------- settings ----------
