@@ -51,7 +51,7 @@ MIGRATIONS = [
 
 
 def db_path() -> Path:
-    return Path(os.environ.get("DATA_DIR", "data")) / "workbench.db"
+    return Path(os.environ.get("DATA_DIR", "data")) / "jones.db"
 
 
 @contextmanager

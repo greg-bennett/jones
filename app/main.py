@@ -17,7 +17,7 @@ async def lifespan(_app):
     yield
 
 
-app = FastAPI(title="Presales Workbench", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Jones", version="0.1.0", lifespan=lifespan)
 
 
 @app.exception_handler(service.Invalid)

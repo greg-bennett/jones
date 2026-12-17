@@ -1,4 +1,4 @@
-# Presales Workbench
+# Jones
 
 A personal workbench for a presales solution architect. Test it with dummy data only; it isn't connected to any employer system.
 

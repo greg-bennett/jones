@@ -1,11 +1,11 @@
-name: presales-workbench
+name: jones
 services:
-  workbench:
+  jones:
     build: .
     ports:
       - "127.0.0.1:8010:8000"
     volumes:
-      - workbench-data:/data
+      - jones-data:/data
     restart: unless-stopped
 volumes:
-  workbench-data:
+  jones-data:

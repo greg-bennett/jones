@@ -36,4 +36,4 @@ def test_reset_needs_confirmation(client):
 
 
 def test_ui_is_served(client):
-    assert "Presales Workbench" in client.get("/").text
+    assert "Jones" in client.get("/").text
