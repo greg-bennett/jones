@@ -424,28 +424,6 @@ function myDay() {
   ];
 }
 
-function opportunitiesView() {
-  const head = el("div", { className: "head" },
-    el("div", {}, el("p", { className: "kicker", textContent: `${opportunities.length} total` }),
-      el("h1", { textContent: "Opportunities" })),
-    el("button", { className: "primary", textContent: "New opportunity", onclick: () => editOpportunity() }));
-  if (!opportunities.length) return [head, el("p", { className: "empty", textContent: "No opportunities yet." })];
-  const cols = ["Opportunity", "Account", "AE", "Stage", "Value", "Close", "Tech win", "Next step", "Open requests"];
-  return [head, el("div", { className: "scroll" }, el("table", {},
-    el("thead", {}, el("tr", {}, ...cols.map((c) =>
-      el("th", { textContent: c, className: ["Value", "Open requests"].includes(c) ? "num" : "" })))),
-    el("tbody", {}, ...opportunities.map((o) => el("tr", {},
-      el("td", {}, el("button", { className: "open", textContent: o.name, onclick: () => editOpportunity(o) })),
-      el("td", { textContent: o.account }),
-      el("td", { className: "nowrap", textContent: o.ae }),
-      el("td", { className: "nowrap", textContent: o.stage }),
-      el("td", { className: "num", textContent: gbp.format(o.value) }),
-      el("td", { className: "nowrap", textContent: niceDate(o.close_date) }),
-      el("td", { className: "nowrap", textContent: o.tech_win }),
-      el("td", { textContent: o.next_step || "None set", className: o.next_step ? "" : "muted" }),
-      el("td", { className: "num", textContent: o.open_requests }))))))];
-}
-
 function card(req) {
   const late = req.due_date && req.due_date < todayStr() && req.status !== "Done";
   const c = el("button", { className: "card", draggable: true, "data-priority": req.priority,
@@ -496,7 +474,7 @@ function requestsView() {
       el("td", { className: `nowrap${r.due_date && r.due_date < todayStr() && r.status !== "Done" ? " late" : ""}`, textContent: niceDate(r.due_date) }))))))];
 }
 
-const views = { "My day": myDay, "Opportunities": opportunitiesView, "Requests": requestsView };
+const views = { "My day": myDay, "Requests": requestsView };
 
 function render() {
   if (!views[tab]) tab = "My day";
