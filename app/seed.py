@@ -2,6 +2,7 @@
 from datetime import date, timedelta
 
 from . import service
+from .auth import LOCAL
 from .db import connect
 
 
@@ -15,7 +16,7 @@ def reset():
         return (date.today() + timedelta(days=offset)).isoformat()
 
     def opp(account, name, ae, stage, value, close, tech_win, next_step):
-        return service.create_opportunity({
+        return service.create_opportunity(LOCAL, {
             "account": account, "name": name, "ae": ae, "stage": stage, "value": value,
             "close_date": day(close), "tech_win": tech_win, "next_step": next_step,
         })["id"]
@@ -32,7 +33,7 @@ def reset():
         98000, -12, "Won", "")
 
     def req(title, opp_id, kind, status, priority, due, notes=""):
-        service.create_request({
+        service.create_request(LOCAL, {
             "title": title, "opportunity_id": opp_id, "type": kind, "status": status,
             "priority": priority, "due_date": day(due), "notes": notes,
         })

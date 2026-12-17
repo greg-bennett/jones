@@ -3,6 +3,7 @@ from datetime import date, timedelta
 import pytest
 
 from app import db, seed, service
+from app.auth import LOCAL
 
 
 @pytest.fixture(autouse=True)
@@ -12,29 +13,29 @@ def fresh_db(tmp_path, monkeypatch):
 
 
 def make_opp(**extra):
-    return service.create_opportunity({"account": "Acme", "name": "Refresh", **extra})
+    return service.create_opportunity(LOCAL, {"account": "Acme", "name": "Refresh", **extra})
 
 
 def test_migrate_is_idempotent():
     make_opp()
     assert db.migrate() is False
-    assert len(service.list_opportunities()) == 1
+    assert len(service.list_opportunities(LOCAL)) == 1
 
 
 def test_opportunity_crud():
     opp = make_opp(value=1000)
     assert opp["stage"] == "Qualify" and opp["account"] == "Acme"
-    opp = service.update_opportunity(opp["id"], {"stage": "Validate", "account": "Globex"})
+    opp = service.update_opportunity(LOCAL, opp["id"], {"stage": "Validate", "account": "Globex"})
     assert opp["stage"] == "Validate" and opp["account"] == "Globex"
-    service.delete_opportunity(opp["id"])
-    assert service.list_opportunities() == []
+    service.delete_opportunity(LOCAL, opp["id"])
+    assert service.list_opportunities(LOCAL) == []
 
 
 def test_deleting_an_opportunity_keeps_its_requests():
     opp = make_opp()
-    req = service.create_request({"title": "Demo", "opportunity_id": opp["id"]})
-    service.delete_opportunity(opp["id"])
-    [kept] = service.list_requests()
+    req = service.create_request(LOCAL, {"title": "Demo", "opportunity_id": opp["id"]})
+    service.delete_opportunity(LOCAL, opp["id"])
+    [kept] = service.list_requests(LOCAL)
     assert kept["id"] == req["id"] and kept["opportunity_id"] is None
 
 
@@ -44,19 +45,19 @@ def test_deleting_an_opportunity_keeps_its_requests():
 ])
 def test_invalid_requests_are_rejected(data):
     with pytest.raises(service.Invalid):
-        service.create_request(data)
+        service.create_request(LOCAL, data)
 
 
 def test_unknown_ids():
     with pytest.raises(service.NotFound):
-        service.update_request(999, {"status": "Done"})
+        service.update_request(LOCAL, 999, {"status": "Done"})
     with pytest.raises(service.NotFound):
-        service.create_request({"title": "x", "opportunity_id": 999})
+        service.create_request(LOCAL, {"title": "x", "opportunity_id": 999})
 
 
 def test_failed_create_does_not_leave_an_account_behind():
     with pytest.raises(service.Invalid):
-        service.create_opportunity({"account": "Acme"})
+        service.create_opportunity(LOCAL, {"account": "Acme"})
     with db.connect() as conn:
         assert conn.execute("SELECT count(*) FROM accounts").fetchone()[0] == 0
 
@@ -64,14 +65,14 @@ def test_failed_create_does_not_leave_an_account_behind():
 def test_my_day_buckets():
     today = date(2026, 12, 17)
     def add(title, offset, status="New"):
-        service.create_request({"title": title, "status": status,
+        service.create_request(LOCAL, {"title": title, "status": status,
                                 "due_date": (today + timedelta(days=offset)).isoformat()})
     add("late", -1); add("now", 0); add("tomorrow", 1); add("day 7", 7); add("day 8", 8)
     add("done", -1, "Done"); add("waiting", -1, "Waiting on others")
     make_opp(close_date="2027-01-16")
     make_opp(name="Closed", stage="Closed won", close_date="2026-12-20")
     make_opp(name="Has step", next_step="Call", close_date="2027-01-17")
-    day = service.my_day(today.isoformat())
+    day = service.my_day(LOCAL, today.isoformat())
     assert [r["title"] for r in day["overdue"]] == ["late"]
     assert [r["title"] for r in day["due_today"]] == ["now"]
     assert [r["title"] for r in day["waiting"]] == ["waiting"]
@@ -83,5 +84,5 @@ def test_my_day_buckets():
 def test_demo_reset_is_repeatable():
     seed.reset()
     seed.reset()
-    assert len(service.list_opportunities()) == 5
-    assert len(service.list_requests()) == 8
+    assert len(service.list_opportunities(LOCAL)) == 5
+    assert len(service.list_requests(LOCAL)) == 8

@@ -1,6 +1,7 @@
 """All reads and writes. No web framework code in here."""
 from datetime import date, timedelta
 
+from .auth import READ_ALL, WRITE_ALL, Forbidden
 from .db import connect
 
 STAGES = ["Qualify", "Discovery", "Validate", "Propose", "Closed won", "Closed lost"]
@@ -62,12 +63,17 @@ def _money(value):
     return value
 
 
-def _account_id(conn, name):
+def _account_id(conn, owner, name):
     name = _text(name, "account", required=True, limit=200)
-    conn.execute("INSERT OR IGNORE INTO accounts (name) VALUES (?)", (name,))
+    conn.execute("INSERT OR IGNORE INTO accounts (owner, name) VALUES (?, ?)", (owner, name))
     return conn.execute(
-        "SELECT id FROM accounts WHERE owner = 'me' AND name = ?", (name,)
+        "SELECT id FROM accounts WHERE owner = ? AND name = ?", (owner, name)
     ).fetchone()[0]
+
+
+def _check_write(user, row):
+    if row["owner"] != user.username and not user.can(WRITE_ALL):
+        raise Forbidden("you can only change your own work")
 
 
 # Opportunities
@@ -90,53 +96,60 @@ OPP_SELECT = """
 """
 
 
-def list_opportunities():
+def list_opportunities(user, mine=False):
+    everyone = user.can(READ_ALL) and not mine
     with connect() as conn:
         rows = conn.execute(
-            OPP_SELECT + " ORDER BY o.close_date IS NULL, o.close_date, o.id"
+            OPP_SELECT + " WHERE (? OR o.owner = ?) ORDER BY o.close_date IS NULL, o.close_date, o.id",
+            (everyone, user.username),
         ).fetchall()
         return [dict(r) for r in rows]
 
 
-def _get_opp(conn, opp_id):
-    row = conn.execute(OPP_SELECT + " WHERE o.id = ?", (opp_id,)).fetchone()
+def _get_opp(conn, user, opp_id):
+    row = conn.execute(
+        OPP_SELECT + " WHERE o.id = ? AND (? OR o.owner = ?)",
+        (opp_id, user.can(READ_ALL), user.username),
+    ).fetchone()
     if row is None:
         raise NotFound("opportunity not found")
     return dict(row)
 
 
-def create_opportunity(data):
+def create_opportunity(user, data):
     values = {k: check(data[k]) for k, check in OPP_FIELDS.items() if k in data}
     if "name" not in values:
         raise Invalid("name is required")
     with connect() as conn:
-        values["account_id"] = _account_id(conn, data.get("account"))
+        values["owner"] = user.username
+        values["account_id"] = _account_id(conn, user.username, data.get("account"))
         cols = ", ".join(values)
         marks = ", ".join("?" for _ in values)
         cur = conn.execute(
             f"INSERT INTO opportunities ({cols}) VALUES ({marks})", list(values.values())
         )
-        return _get_opp(conn, cur.lastrowid)
+        return _get_opp(conn, user, cur.lastrowid)
 
 
-def update_opportunity(opp_id, data):
+def update_opportunity(user, opp_id, data):
     values = {k: check(data[k]) for k, check in OPP_FIELDS.items() if k in data}
     with connect() as conn:
-        _get_opp(conn, opp_id)
+        opp = _get_opp(conn, user, opp_id)
+        _check_write(user, opp)
         if "account" in data:
-            values["account_id"] = _account_id(conn, data["account"])
+            values["account_id"] = _account_id(conn, opp["owner"], data["account"])
         if values:
             sets = ", ".join(f"{k} = ?" for k in values)
             conn.execute(
                 f"UPDATE opportunities SET {sets}, updated_at = datetime('now') WHERE id = ?",
                 [*values.values(), opp_id],
             )
-        return _get_opp(conn, opp_id)
+        return _get_opp(conn, user, opp_id)
 
 
-def delete_opportunity(opp_id):
+def delete_opportunity(user, opp_id):
     with connect() as conn:
-        _get_opp(conn, opp_id)
+        _check_write(user, _get_opp(conn, user, opp_id))
         conn.execute("DELETE FROM opportunities WHERE id = ?", (opp_id,))
 
 
@@ -159,74 +172,80 @@ REQ_SELECT = """
 """
 
 
-def list_requests():
+def list_requests(user, mine=False):
+    everyone = user.can(READ_ALL) and not mine
     with connect() as conn:
         rows = conn.execute(
-            REQ_SELECT + " ORDER BY r.due_date IS NULL, r.due_date, r.id"
+            REQ_SELECT + " WHERE (? OR r.owner = ?) ORDER BY r.due_date IS NULL, r.due_date, r.id",
+            (everyone, user.username),
         ).fetchall()
         return [dict(r) for r in rows]
 
 
-def _get_req(conn, req_id):
-    row = conn.execute(REQ_SELECT + " WHERE r.id = ?", (req_id,)).fetchone()
+def _get_req(conn, user, req_id):
+    row = conn.execute(
+        REQ_SELECT + " WHERE r.id = ? AND (? OR r.owner = ?)",
+        (req_id, user.can(READ_ALL), user.username),
+    ).fetchone()
     if row is None:
         raise NotFound("request not found")
     return dict(row)
 
 
-def _req_values(conn, data):
+def _req_values(conn, user, data):
     values = {k: check(data[k]) for k, check in REQ_FIELDS.items() if k in data}
     if "opportunity_id" in data:
         opp_id = data["opportunity_id"]
         if opp_id is not None:
             if type(opp_id) is not int:
                 raise Invalid("opportunity_id must be a number or null")
-            _get_opp(conn, opp_id)
+            _check_write(user, _get_opp(conn, user, opp_id))
         values["opportunity_id"] = opp_id
     return values
 
 
-def create_request(data):
+def create_request(user, data):
     with connect() as conn:
-        values = _req_values(conn, data)
+        values = _req_values(conn, user, data)
         if "title" not in values:
             raise Invalid("title is required")
+        values["owner"] = user.username
         cols = ", ".join(values)
         marks = ", ".join("?" for _ in values)
         cur = conn.execute(
             f"INSERT INTO requests ({cols}) VALUES ({marks})", list(values.values())
         )
-        return _get_req(conn, cur.lastrowid)
+        return _get_req(conn, user, cur.lastrowid)
 
 
-def update_request(req_id, data):
+def update_request(user, req_id, data):
     with connect() as conn:
-        _get_req(conn, req_id)
-        values = _req_values(conn, data)
+        _check_write(user, _get_req(conn, user, req_id))
+        values = _req_values(conn, user, data)
         if values:
             sets = ", ".join(f"{k} = ?" for k in values)
             conn.execute(
                 f"UPDATE requests SET {sets}, updated_at = datetime('now') WHERE id = ?",
                 [*values.values(), req_id],
             )
-        return _get_req(conn, req_id)
+        return _get_req(conn, user, req_id)
 
 
-def delete_request(req_id):
+def delete_request(user, req_id):
     with connect() as conn:
-        _get_req(conn, req_id)
+        _check_write(user, _get_req(conn, user, req_id))
         conn.execute("DELETE FROM requests WHERE id = ?", (req_id,))
 
 
 # My day
 
-def my_day(today=None):
+def my_day(user, today=None):
     today = _date(today, "today") or date.today().isoformat()
     week_end = (date.fromisoformat(today) + timedelta(days=7)).isoformat()
     month_end = (date.fromisoformat(today) + timedelta(days=30)).isoformat()
     out = {"overdue": [], "due_today": [], "waiting": [], "this_week": [],
            "closing_soon": [], "no_next_step": []}
-    for req in list_requests():
+    for req in list_requests(user, mine=True):
         if req["status"] == "Done":
             continue
         due = req["due_date"]
@@ -238,7 +257,7 @@ def my_day(today=None):
             out["due_today"].append(req)
         elif due and due <= week_end:
             out["this_week"].append(req)
-    open_deals = [o for o in list_opportunities() if o["stage"] not in CLOSED_STAGES]
+    open_deals = [o for o in list_opportunities(user, mine=True) if o["stage"] not in CLOSED_STAGES]
     out["closing_soon"] = [
         o for o in open_deals if o["close_date"] and today <= o["close_date"] <= month_end
     ]

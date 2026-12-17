@@ -47,6 +47,18 @@ MIGRATIONS = [
         updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
     );
     """,
+    # 2: users and roles (groundwork, switched off). Existing rows belong to 'me'.
+    """
+    CREATE TABLE users (
+        id         INTEGER PRIMARY KEY,
+        username   TEXT NOT NULL UNIQUE,
+        name       TEXT NOT NULL,
+        role       TEXT NOT NULL,
+        active     INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    INSERT INTO users (username, name, role) VALUES ('me', 'Me', 'admin');
+    """,
 ]
 
 

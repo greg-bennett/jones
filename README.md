@@ -35,4 +35,6 @@ python -m pytest
 uvicorn app.main:app --reload
 ```
 
+User management is built but switched off: see [docs/users-and-roles.md](docs/users-and-roles.md).
+
 Database changes go in as a new entry at the end of `MIGRATIONS` in `app/db.py`.
