@@ -246,9 +246,9 @@ function projectCard(oppId, rows, column) {
   add.dataset.key = key;
   const card = el("article", { className: "project-card", draggable: movable.length > 0 },
     opp
-      ? el("button", { className: "project-name", textContent: opp.name, onclick: () => editOpportunity(opp) })
+      ? el("button", { className: "project-name", textContent: opp.account, onclick: () => editOpportunity(opp) })
       : el("p", { className: "project-name", textContent: "General" }),
-    el("p", { className: "project-meta", textContent: opp ? `${opp.account} · ${opp.stage}` : "Not linked to a deal" }),
+    el("p", { className: "project-meta", textContent: opp ? `${opp.name} · ${opp.stage}` : "Not linked to a deal" }),
     opp && el("div", { className: "progress" },
       el("span", { textContent: `${doneCount} of ${all.length} done` }),
       el("progress", { max: all.length || 1, value: doneCount })),
