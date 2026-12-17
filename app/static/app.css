@@ -24,8 +24,7 @@ body {
   grid-template-columns: 14rem minmax(0, 1fr);
   min-height: 100vh;
 }
-main { min-width: 0; width: 100%; max-width: 56rem; padding: 2.25rem 2.75rem 4rem; }
-main.wide { max-width: 110rem; }
+main { min-width: 0; padding: 2.25rem 2.75rem 4rem; }
 .sidebar {
   position: sticky; top: 0; align-self: start; height: 100vh;
   display: flex; flex-direction: column; padding: 2rem 0.75rem 1rem;
@@ -55,7 +54,14 @@ button.del:hover { background: var(--danger); color: var(--paper); }
 .flash.bad { color: var(--danger); }
 .flash:empty { display: none; }
 
-.group { margin-top: 1.75rem; }
+.day-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+  gap: 1rem; margin-top: 1.5rem; align-items: start;
+}
+.day-col {
+  display: flex; flex-direction: column; gap: 1.75rem; min-width: 0;
+  border: 1px solid var(--rule); border-radius: 10px; padding: 1.1rem 1.25rem;
+}
 .group h2 { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 0.25rem; }
 .group.overdue h2 { color: var(--danger); }
 ul.items { list-style: none; margin: 0; padding: 0; }
@@ -123,3 +129,10 @@ dialog h2 { margin: 0 0 1rem; font-size: 1.25rem; font-weight: 600; }
 .error:empty { display: none; }
 .form-actions { display: flex; gap: 0.5rem; }
 .spacer { flex: 1; }
+
+/* At 1920 and up, run the columns to the bottom of the screen. */
+@media (min-width: 1800px) and (min-height: 900px) {
+  .day-grid { min-height: calc(100vh - 15.25rem); align-items: stretch; }
+  .board .col { min-height: calc(100vh - 9.5rem); }
+  main:has(.day-grid, .board) { padding-bottom: 1.5rem; }
+}

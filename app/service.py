@@ -1,5 +1,5 @@
 """All reads and writes. No web framework code in here."""
-from datetime import date
+from datetime import date, timedelta
 
 from .db import connect
 
@@ -222,7 +222,10 @@ def delete_request(req_id):
 
 def my_day(today=None):
     today = _date(today, "today") or date.today().isoformat()
-    out = {"overdue": [], "due_today": [], "waiting": [], "no_next_step": []}
+    week_end = (date.fromisoformat(today) + timedelta(days=7)).isoformat()
+    month_end = (date.fromisoformat(today) + timedelta(days=30)).isoformat()
+    out = {"overdue": [], "due_today": [], "waiting": [], "this_week": [],
+           "closing_soon": [], "no_next_step": []}
     for req in list_requests():
         if req["status"] == "Done":
             continue
@@ -233,8 +236,11 @@ def my_day(today=None):
             out["overdue"].append(req)
         elif due == today:
             out["due_today"].append(req)
-    out["no_next_step"] = [
-        o for o in list_opportunities()
-        if o["stage"] not in CLOSED_STAGES and not o["next_step"]
+        elif due and due <= week_end:
+            out["this_week"].append(req)
+    open_deals = [o for o in list_opportunities() if o["stage"] not in CLOSED_STAGES]
+    out["closing_soon"] = [
+        o for o in open_deals if o["close_date"] and today <= o["close_date"] <= month_end
     ]
+    out["no_next_step"] = [o for o in open_deals if not o["next_step"]]
     return out

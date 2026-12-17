@@ -212,17 +212,26 @@ function myDay() {
     if (e.key !== "Enter" || !input.value.trim()) return;
     act(() => api("requests", "POST", { title: input.value, due_date: todayStr() }), "Added.");
   });
+  const dealRow = (detail) => (o) =>
+    el("li", {}, el("button", { className: "open", onclick: () => editOpportunity(o) },
+      o.name, el("small", { textContent: detail(o) })));
   return [
     el("div", { className: "head" }, el("div", {},
       el("p", { className: "kicker", textContent: now.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) }),
       el("h1", { textContent: now.toLocaleDateString("en-GB", { weekday: "long" }) }))),
     el("div", { className: "add" }, input),
-    group("Overdue", today.overdue, "Nothing overdue.", requestRow, today.overdue.length ? "overdue" : ""),
-    group("Due today", today.due_today, "Nothing due today.", requestRow),
-    group("Waiting on others", today.waiting, "You're not waiting on anyone.", requestRow),
-    group("Deals with no next step", today.no_next_step, "Every open deal has a next step.", (o) =>
-      el("li", {}, el("button", { className: "open", onclick: () => editOpportunity(o) },
-        o.name, el("small", { textContent: `${o.account} · ${o.stage}` })))),
+    el("div", { className: "day-grid" },
+      el("div", { className: "day-col" },
+        group("Overdue", today.overdue, "Nothing overdue.", requestRow, today.overdue.length ? "overdue" : ""),
+        group("Due today", today.due_today, "Nothing due today.", requestRow),
+        group("Waiting on others", today.waiting, "You're not waiting on anyone.", requestRow)),
+      el("div", { className: "day-col" },
+        group("This week", today.this_week, "Nothing else due in the next 7 days.", requestRow)),
+      el("div", { className: "day-col" },
+        group("Deals closing in 30 days", today.closing_soon, "No deals closing in the next 30 days.",
+          dealRow((o) => [o.account, o.stage, gbp.format(o.value), `closes ${niceDate(o.close_date)}`].join(" · "))),
+        group("Deals with no next step", today.no_next_step, "Every open deal has a next step.",
+          dealRow((o) => `${o.account} · ${o.stage}`)))),
   ];
 }
 
@@ -308,7 +317,6 @@ function render() {
     className: `tab${name === tab ? " on" : ""}`, textContent: name, role: "tab",
     "aria-selected": String(name === tab),
     onclick: () => { tab = name; remember("wb.tab", name); render(); } })));
-  $("main").classList.toggle("wide", tab !== "My day");
   $("view").replaceChildren(...views[tab]());
 }
 

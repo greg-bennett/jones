@@ -66,15 +66,17 @@ def test_my_day_buckets():
     def add(title, offset, status="New"):
         service.create_request({"title": title, "status": status,
                                 "due_date": (today + timedelta(days=offset)).isoformat()})
-    add("late", -1); add("now", 0); add("future", 1)
+    add("late", -1); add("now", 0); add("tomorrow", 1); add("day 7", 7); add("day 8", 8)
     add("done", -1, "Done"); add("waiting", -1, "Waiting on others")
-    make_opp()
-    make_opp(name="Closed", stage="Closed won")
-    make_opp(name="Has step", next_step="Call")
+    make_opp(close_date="2027-01-16")
+    make_opp(name="Closed", stage="Closed won", close_date="2026-12-20")
+    make_opp(name="Has step", next_step="Call", close_date="2027-01-17")
     day = service.my_day(today.isoformat())
     assert [r["title"] for r in day["overdue"]] == ["late"]
     assert [r["title"] for r in day["due_today"]] == ["now"]
     assert [r["title"] for r in day["waiting"]] == ["waiting"]
+    assert [r["title"] for r in day["this_week"]] == ["tomorrow", "day 7"]
+    assert [o["name"] for o in day["closing_soon"]] == ["Refresh"]
     assert [o["name"] for o in day["no_next_step"]] == ["Refresh"]
 
 
