@@ -187,20 +187,59 @@ function editOpportunity(opp) {
 
 // ---------- views ----------
 
-function requestRow(req) {
+const DRAG_TYPE = "application/x-jones-task";
+
+function taskCard(req) {
   const detail = [req.account, req.type, req.due_date && `due ${niceDate(req.due_date)}`].filter(Boolean).join(" · ");
-  return el("li", {},
+  const c = el("li", { className: "task-card", draggable: true, "data-priority": req.priority },
     el("button", { className: "box", title: "Mark done", "aria-label": `Mark done: ${req.title}`,
       onclick: () => act(() => api(`requests/${req.id}`, "PATCH", { status: "Done" }), "Marked done.") }),
     el("button", { className: "open", onclick: () => editRequest(req) },
       req.title, el("small", { textContent: detail })));
+  c.addEventListener("dragstart", (e) => {
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData(DRAG_TYPE, String(req.id));
+    c.classList.add("dragging");
+  });
+  c.addEventListener("dragend", () => c.classList.remove("dragging"));
+  return c;
+}
+
+function nextWorkingDay() {
+  const d = new Date();
+  do { d.setDate(d.getDate() + 1); } while (d.getDay() === 0 || d.getDay() === 6);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+// Dropping a task card on a column reschedules it. A waiting task becomes active again.
+function dropZone(node, accepts, dueDate, where) {
+  node.addEventListener("dragover", (e) => {
+    if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+    e.preventDefault();
+    node.classList.add("over");
+  });
+  node.addEventListener("dragleave", (e) => {
+    if (!node.contains(e.relatedTarget)) node.classList.remove("over");
+  });
+  node.addEventListener("drop", (e) => {
+    node.classList.remove("over");
+    const id = Number(e.dataTransfer.getData(DRAG_TYPE));
+    const req = requests.find((r) => r.id === id);
+    if (!req) return;
+    e.preventDefault();
+    if (accepts().some((r) => r.id === id)) return;
+    const patch = { due_date: dueDate() };
+    if (req.status === "Waiting on others") patch.status = "In progress";
+    act(() => api(`requests/${id}`, "PATCH", patch), `Moved to ${where}, due ${niceDate(patch.due_date)}.`);
+  });
+  return node;
 }
 
 function group(title, items, empty, row, extra = "") {
   return el("section", { className: `group ${extra}` },
     el("h2", { textContent: `${title} (${items.length})` }),
     items.length
-      ? el("ul", { className: "items" }, ...items.map(row))
+      ? el("ul", { className: row === taskCard ? "cards" : "items" }, ...items.map(row))
       : el("p", { className: "empty", textContent: empty }));
 }
 
@@ -220,14 +259,16 @@ function myDay() {
       el("p", { className: "kicker", textContent: now.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) }),
       el("h1", { textContent: now.toLocaleDateString("en-GB", { weekday: "long" }) }))),
     el("div", { className: "day-grid" },
-      el("div", { className: "day-col focus" },
+      dropZone(el("div", { className: "day-col focus" },
         el("h2", { className: "col-title", textContent: "Today" }),
         el("div", { className: "add" }, input),
-        group("Overdue", today.overdue, "Nothing overdue.", requestRow, today.overdue.length ? "overdue" : ""),
-        group("Due today", today.due_today, "Nothing due today.", requestRow),
-        group("Waiting on others", today.waiting, "You're not waiting on anyone.", requestRow)),
-      el("div", { className: "day-col" },
-        group("This week", today.this_week, "Nothing else due in the next 7 days.", requestRow)),
+        group("Overdue", today.overdue, "Nothing overdue.", taskCard, today.overdue.length ? "overdue" : ""),
+        group("Due today", today.due_today, "Nothing due today.", taskCard),
+        group("Waiting on others", today.waiting, "You're not waiting on anyone.", taskCard)),
+        () => today.due_today, todayStr, "today"),
+      dropZone(el("div", { className: "day-col" },
+        group("This week", today.this_week, "Nothing else due in the next 7 days.", taskCard)),
+        () => today.this_week, nextWorkingDay, "this week"),
       el("div", { className: "day-col" },
         group("Deals closing in 30 days", today.closing_soon, "No deals closing in the next 30 days.",
           dealRow((o) => [o.account, o.stage, gbp.format(o.value), `closes ${niceDate(o.close_date)}`].join(" · "))),
