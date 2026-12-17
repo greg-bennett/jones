@@ -20,9 +20,20 @@ body {
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
   font-size: 1.0625rem;
   line-height: 1.5;
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  min-height: 100vh;
 }
-main { max-width: 36rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
-main.wide { max-width: 82rem; }
+main { min-width: 0; width: 100%; max-width: 56rem; padding: 2.25rem 2.75rem 4rem; }
+main.wide { max-width: 110rem; }
+.sidebar {
+  position: sticky; top: 0; align-self: start; height: 100vh;
+  display: flex; flex-direction: column; padding: 2rem 0.75rem 1rem;
+  border-right: 1px solid var(--rule); overflow-y: auto;
+}
+.brand { margin: 0 0 1.75rem; padding: 0 0.75rem; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.01em; }
+.brand::after { content: "."; color: var(--accent); }
+.side-foot { margin-top: auto; padding-top: 1rem; }
 h1 { margin: 0; font-size: clamp(1.5rem, 7.8vw, 2rem); font-weight: 600; letter-spacing: -0.01em; line-height: 1.15; }
 .kicker { color: var(--muted); font-size: 0.95rem; margin: 0; }
 .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
@@ -36,9 +47,10 @@ button.primary, button.on.seg { border-color: var(--accent); color: var(--accent
 button.primary:hover { background: var(--accent); color: var(--paper); }
 button.del { border-color: var(--danger); color: var(--danger); }
 button.del:hover { background: var(--danger); color: var(--paper); }
-.tabs { display: flex; gap: 0.25rem; overflow-x: auto; margin-bottom: 1.25rem; border-bottom: 1px solid var(--rule); }
-.tab { border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 0.3rem 0.8rem; color: var(--muted); white-space: nowrap; }
-.tab.on { color: var(--ink); border-bottom-color: var(--accent); }
+.tabs { display: flex; flex-direction: column; gap: 0.2rem; }
+.tab { border: none; border-left: 2px solid transparent; border-radius: 0 6px 6px 0; padding: 0.5rem 0.75rem; color: var(--muted); text-align: left; }
+.tab:hover { color: var(--ink); background: #2e2e2e; }
+.tab.on { color: var(--ink); background: #303030; border-left-color: var(--accent); }
 .flash { color: var(--accent); font-size: 0.9rem; margin: 0 0 0.75rem; }
 .flash.bad { color: var(--danger); }
 .flash:empty { display: none; }
@@ -91,13 +103,13 @@ td .open:hover { color: var(--accent); }
 .card small { display: block; color: var(--muted); font-size: 0.78rem; margin-top: 0.2rem; }
 .card small.late { color: var(--danger); }
 
-footer { margin-top: 2.5rem; color: var(--muted); font-size: 0.85rem; }
-.footrow { display: flex; justify-content: flex-end; }
-.cog { border: none; padding: 0.5rem; line-height: 0; color: var(--muted); border-radius: 8px; }
+.cog { display: flex; align-items: center; gap: 0.6rem; width: 100%; border: none; padding: 0.5rem 0.75rem; color: var(--muted); border-radius: 6px; }
 .cog:hover { color: var(--ink); background: var(--rule); }
 .cog[aria-expanded="true"] { color: var(--accent); }
 .cog svg { width: 1.3rem; height: 1.3rem; display: block; }
-#settings { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--rule); }
+#settings { padding: 0 0.25rem 0.75rem; color: var(--muted); font-size: 0.8rem; }
+#settings p { margin: 0 0 0.6rem; }
+#settings button { font-size: 0.8rem; width: 100%; }
 
 dialog {
   background: var(--paper); color: var(--ink); border: 1px solid var(--rule); border-radius: 10px;
