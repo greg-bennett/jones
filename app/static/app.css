@@ -136,3 +136,15 @@ dialog h2 { margin: 0 0 1rem; font-size: 1.25rem; font-weight: 600; }
   .board .col { min-height: calc(100vh - 9.5rem); }
   main:has(.day-grid, .board) { padding-bottom: 1.5rem; }
 }
+
+/* Today is the primary column on My day. */
+.day-col.focus {
+  border-color: var(--accent);
+  background: rgb(92 194 184 / 0.07);
+  box-shadow: inset 0 3px 0 var(--accent), 0 0 28px rgb(92 194 184 / 0.10);
+}
+.col-title { margin: 0 0 -0.5rem; font-size: 1.4rem; font-weight: 600; color: var(--accent); }
+.focus .items li { border-bottom-color: rgb(92 194 184 / 0.22); }
+@media (min-width: 1600px) {
+  .day-grid { grid-template-columns: 1.3fr 1fr 1fr; }
+}
